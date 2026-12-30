@@ -450,10 +450,7 @@ pub fn level_color(c: &Palette, level: u8) -> Color {
     }
 }
 
-fn apps(f: &mut Flow, st: &State, ctx: Ctx) {
-    let c = f.c;
-    let icon = st.cfg.bar.icon_size;
-    f.gap(5.0);
+fn start(f: &mut Flow, icon: f32) {
     f.add(SLOT, |ui, r| {
         let a = r.center(36.0, 32.0);
         ui.out.sprites.push(Sprite { key: START.into(), r: a.center(icon, icon), draw: Drawn::Mark, magnify: true });
@@ -461,6 +458,15 @@ fn apps(f: &mut Flow, st: &State, ctx: Ctx) {
         s.alt = Act::Open(What::Menu(Menu::Power));
         s.pic = Some(START.into());
     });
+}
+
+fn apps(f: &mut Flow, st: &State, ctx: Ctx) {
+    let c = f.c;
+    let icon = st.cfg.bar.icon_size;
+    f.gap(5.0);
+    if !st.cfg.bar.start_right {
+        start(f, icon);
+    }
     let tasks = st.tasks_on(ctx.monitor);
     let n = tasks.len().min(ctx.apps);
     for t in &tasks[..n] {
@@ -506,6 +512,13 @@ fn apps(f: &mut Flow, st: &State, ctx: Ctx) {
             ui.p.icon(g::MORE, r, 16.0, if alert { c.warn } else { c.dim });
             ui.spot(r.center(36.0, 32.0), tr("More apps"), 11.0, Act::Toggle(What::Widget(Island::Apps)));
         });
+    }
+    if st.cfg.bar.start_right {
+        // At the end of the island, however wide that is.
+        if let Some(ui) = &f.ui {
+            f.x = f.x.max(ui.p.area().w - SLOT - 5.0);
+        }
+        start(f, icon);
     }
     f.gap(5.0);
 }

@@ -1482,11 +1482,11 @@ impl App {
         let from = from.or_else(|| {
             let s = self.screen(monitor)?;
             if !self.st.cfg.bar.floating_panels || crate::overlay::panel_owner(&what).is_none() {
-                return s.island(island).or_else(|| s.island(Island::Pill));
+                return s.island(island).or_else(|| s.island(s.home()));
             }
             // Keyboard shortcuts and deeper Quick settings pages use the same button as a click.
             let target = if matches!(what, What::Quick(_)) { &What::Quick(Quick::Main) } else { &what };
-            let bar = s.surface(Slot::Bar(island)).or_else(|| s.surface(Slot::Bar(Island::Pill)))?;
+            let bar = s.surface(Slot::Bar(island)).or_else(|| s.surface(Slot::Bar(s.home())))?;
             let button = bar.page.out.spots.iter().find(|b| matches!(&b.act, Act::Toggle(w) if w == target));
             Some(button.map_or(bar.rect, |b| b.r.offset(bar.rect.x, bar.rect.y)))
         });

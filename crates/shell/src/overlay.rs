@@ -613,6 +613,14 @@ impl Overlay {
         let f = self.surface(s)?;
         Some((f.page.spot(p)?, f.page.place(p)?.offset(f.rect.x, f.rect.y)))
     }
+    /// The island that stands for the home panel: the pill, or the clock while there is no pill.
+    pub fn home(&self) -> Island {
+        if self.island(Island::Pill).is_some() {
+            Island::Pill
+        } else {
+            Island::Status
+        }
+    }
     pub fn island(&self, i: Island) -> Option<Rect> {
         self.bar.iter().find(|b| b.0 == i).map(|b| b.1.rect)
     }

@@ -176,6 +176,12 @@ pub struct Bar {
     pub apps_on: AppsOn,
     /// Open panels beside the bar without moving its islands.
     pub floating_panels: bool,
+    /// The row takes the whole width of the screen, and the apps what the other islands leave.
+    pub wide: bool,
+    /// The Start button comes after the apps instead of before them.
+    pub start_right: bool,
+    /// No music and no greeting in the pill: it is there only while it has something to tell.
+    pub quiet_pill: bool,
     pub hide: Hide,
     /// Only while the bar never hides.
     pub reserve_space: bool,
@@ -328,6 +334,9 @@ impl Default for Bar {
             all_screens: true,
             apps_on: AppsOn::Everywhere,
             floating_panels: false,
+            wide: false,
+            start_right: false,
+            quiet_pill: false,
             hide: Hide::Never,
             reserve_space: true,
             icon_size: 26.0,

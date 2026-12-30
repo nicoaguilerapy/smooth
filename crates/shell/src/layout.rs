@@ -16,16 +16,19 @@ pub const STRIP: f32 = bar::PILL_H + MARGIN * 2.0 - 4.0;
 /// Places in units of the interface, on a screen of `w`×`h` such units. Fills in `ctx.apps`.
 /// `grown`: an island that has turned into a panel of that size; the others make room for it.
 pub fn islands(st: &State, sh: &Shared, ctx: &mut Ctx, grown: Option<(Island, (f32, f32))>) -> Vec<(Island, Rect)> {
-    let order = &st.cfg.bar.order;
+    let (order, ctx_w) = (&st.cfg.bar.order, ctx.w);
     let mid = order.iter().position(|i| *i == Island::Pill).unwrap_or(0);
     let mut items: Vec<_> = order.iter().map(|i| Item { kind: *i, w: if *i == Island::Apps { 0.0 } else { bar::size(st, sh, *ctx, *i).0 } }).collect();
     // Keep the user's position in the order even when all favourite apps are closed.
     items.retain(|i| i.kind != Island::Tray || i.w > 0.0);
+    // A panel that grows out of the pill needs it, whatever it has to tell.
+    let pill = !st.pill_rests() || grown.is_some_and(|g| g.0 == Island::Pill);
+    items.retain(|i| i.kind != Island::Pill || pill);
+    let room = |items: &[Item<Island>]| ctx_w - MARGIN * 2.0 - items.iter().filter(|i| i.kind != Island::Apps).map(|i| i.w + GAP).sum::<f32>();
     // The apps take what the others leave.
     let n = st.tasks_on(ctx.monitor).len();
     loop {
-        let others: f32 = items.iter().filter(|i| i.kind != Island::Apps).map(|i| i.w + GAP).sum();
-        let (least, room) = (10.0 + bar::SLOT, ctx.w - MARGIN * 2.0 - others);
+        let (least, room) = (10.0 + bar::SLOT, room(&items));
         ctx.apps = fit_apps(n, bar::SLOT, least, room);
         if ctx.apps >= n.min(4) && room >= least {
             break;
@@ -35,11 +38,24 @@ pub fn islands(st: &State, sh: &Shared, ctx: &mut Ctx, grown: Option<(Island, (f
         let Some(out) = items.iter().filter(|i| !i.kind.fixed()).max_by_key(|i| far(i)).map(|i| i.kind) else { break };
         items.retain(|i| i.kind != out);
     }
+    let least = bar::size(st, sh, *ctx, Island::Apps).0;
+    let mut grown_in_row = false;
+    let mut apps = least;
+    if st.cfg.bar.wide {
+        // The apps give way to an open panel as long as they can, so that the others stay on the screen.
+        if let Some((k, s)) = grown {
+            let wider: Vec<_> = items.iter().map(|i| if i.kind == k { Item { w: s.0, ..*i } } else { *i }).collect();
+            if room(&wider) >= least {
+                (items, grown_in_row) = (wider, true);
+            }
+        }
+        apps = room(&items).max(least);
+    }
     for i in items.iter_mut().filter(|i| i.kind == Island::Apps) {
-        i.w = bar::size(st, sh, *ctx, Island::Apps).0;
+        i.w = apps;
     }
     let mut placed = row(&items, ctx.w, GAP);
-    if let Some((i, s)) = grown {
+    if let Some((i, s)) = grown.filter(|_| !grown_in_row) {
         // A panel stays over its island, and one from the side opens away from the pill.
         let at = order.iter().position(|o| *o == i).unwrap_or(mid);
         let hold = match at.cmp(&mid) {
@@ -148,6 +164,27 @@ mod tests {
                 for (i, r) in &v {
                     assert!(r.x >= 0.0 && r.right() <= w && r.y >= 0.0 && r.bottom() <= h, "{i:?} {r:?} on {w}x{h}");
                 }
+            }
+        }
+    }
+    #[test]
+    fn a_wide_bar_reaches_both_edges() {
+        let sh = shared();
+        for (w, h) in [(2560.0, 1440.0), (1920.0, 1080.0), (1366.0, 768.0), (1080.0, 1920.0)] {
+            for grown in [None, Some((Island::Pill, (456.0, 700.0))), Some((Island::Status, (384.0, 500.0)))] {
+                // On a narrow screen an open panel pushes others out, as it does without this setting.
+                if grown.is_some() && w < 1300.0 {
+                    continue;
+                }
+                let (mut ctx, mut st) = screen(w, h);
+                (st.cfg.bar.wide, st.cfg.bar.quiet_pill) = (true, true);
+                let v = islands(&st, &sh, &mut ctx, grown);
+                assert_eq!(v.iter().any(|i| i.0 == Island::Pill), grown.is_some_and(|g| g.0 == Island::Pill));
+                if let Some((i, s)) = grown {
+                    assert_eq!(v.iter().find(|x| x.0 == i).unwrap().1.w, s.0);
+                }
+                assert!((v[0].1.x - MARGIN).abs() <= 1.0 && (v[v.len() - 1].1.right() - (w - MARGIN)).abs() <= 1.0, "{v:?} on {w}");
+                assert!(v.windows(2).all(|p| (p[1].1.x - p[0].1.right() - GAP).abs() < 0.01), "{v:?}");
             }
         }
     }

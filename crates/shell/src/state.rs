@@ -578,8 +578,13 @@ impl State {
             own
         }
     }
+    /// Whether the pill has nothing to tell and is not wanted without that.
+    pub fn pill_rests(&self) -> bool {
+        self.cfg.bar.quiet_pill && self.pill() == Pill::Idle
+    }
     pub fn pill(&self) -> Pill {
         let now = Instant::now();
+        let music = self.track.as_ref().filter(|_| !self.cfg.bar.quiet_pill);
         let toast = self.toast.as_ref().map(|t| t.until).filter(|t| *t > now);
         let shot = self.shot.map(|s| s.until).filter(|t| *t > now);
         if self.volume_until.is_some_and(|t| t > now) {
@@ -593,13 +598,13 @@ impl State {
             Pill::Code
         } else if self.timer.is_some() {
             Pill::Timer
-        } else if self.track.as_ref().is_some_and(|t| t.playing) {
+        } else if music.is_some_and(|t| t.playing) {
             Pill::Media
         } else if let Some(i) = self.next_event() {
             Pill::Next(i)
         } else if !self.busy_agents().is_empty() {
             Pill::Agents
-        } else if self.track.is_some() {
+        } else if music.is_some() {
             Pill::Media
         } else {
             Pill::Idle
@@ -670,6 +675,29 @@ mod tests {
         // With a single bar nothing may go missing.
         st.cfg.bar.all_screens = false;
         assert_eq!(shown(&st, 1), "pin0 a2 b1");
+    }
+    #[test]
+    fn a_quiet_pill_speaks_only_when_it_has_to() {
+        let mut st = State::new(Config::default(), os::util::SystemLook { dark: true, transparency: true, animations: true, h24: true, polish: false, accent: None });
+        st.track = Some(os::media::Track {
+            app: String::new(),
+            title: "x".into(),
+            artist: String::new(),
+            cover: None,
+            playing: true,
+            position: 0.0,
+            duration: 0.0,
+            at: Instant::now(),
+            can_next: false,
+            can_prev: false,
+            can_seek: false,
+            sources: 1,
+        });
+        assert_eq!((st.pill(), st.pill_rests()), (Pill::Media, false));
+        st.cfg.bar.quiet_pill = true;
+        assert_eq!((st.pill(), st.pill_rests()), (Pill::Idle, true));
+        st.volume_until = Some(Instant::now() + std::time::Duration::from_secs(60));
+        assert_eq!((st.pill(), st.pill_rests()), (Pill::Volume, false));
     }
     #[test]
     fn a_holiday_lasts_all_day() {
