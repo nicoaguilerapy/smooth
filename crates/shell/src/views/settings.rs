@@ -369,6 +369,7 @@ fn keys_of(p: Page) -> &'static [&'static str] {
             "bar.screens",
             "bar.apps_on",
             "bar.floating_panels",
+            "bar.wide",
             "bar.hide",
             "bar.edge_glow",
             "bar.line",
